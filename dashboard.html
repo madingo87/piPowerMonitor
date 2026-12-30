@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="refresh" content="30">
+  <title>Pi 5 Power Monitor</title>
+  <style>
+    body { font: 1rem system-ui, sans-serif; color: #172b35; background: #f4f7f7; margin: 0; }
+    main { max-width: 62rem; margin: auto; padding: 1.25rem; }
+    h1 { margin-top: 0; }
+    section { background: white; border: 1px solid #d5e0e0; border-radius: .6rem; padding: 1rem; margin-bottom: 1rem; }
+    h2 { margin: 0 0 .75rem; font-size: 1.15rem; }
+    dl { display: flex; flex-wrap: wrap; gap: .75rem 2rem; margin: 0 0 1rem; }
+    dt { color: #435c66; }
+    dd { font-size: 1.3rem; font-weight: 650; margin: 0; }
+    canvas { width: 100%; display: block; }
+    canvas[hidden], p:empty { display: none; }
+    table { border-collapse: collapse; width: 100%; }
+    td, th { text-align: right; padding: .5rem; border-bottom: 1px solid #d5e0e0; font-variant-numeric: tabular-nums; }
+    th:first-child, th:last-child, td:last-child { text-align: left; }
+    td:not(:last-child) { white-space: nowrap; }
+    caption { text-align: left; color: #435c66; padding-bottom: .5rem; }
+    .table-scroll { overflow-x: auto; }
+    .coverage { color: #435c66; font-size: .9rem; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Pi 5 Power Monitor</h1>
+  <section>
+    <h2>Total PMIC rail power · Last 24 hours</h2>
+    <dl>
+      <div><dt>Live total</dt><dd>$current</dd></div>
+      <div><dt>Mean</dt><dd>$mean</dd></div>
+      <div><dt>Standard deviation</dt><dd>$deviation</dd></div>
+      <div><dt>Total energy</dt><dd>$energy</dd></div>
+    </dl>
+    <p class="coverage">$coverage of 24 h covered. Gaps excluded.</p>
+    <p id="chart-status">$history_error</p>
+    <canvas id="power-chart" role="img" aria-label="Total PMIC rail power in watts over the last 24 hours" hidden></canvas>
+    <noscript>Enable JavaScript to display the chart.</noscript>
+  </section>
+  <section>
+    <h2>Live PMIC rails</h2>
+    <p>$live_error</p>
+    <div class="table-scroll">
+      <table>
+        <caption>Power equals current times voltage. A dash marks unavailable readings.</caption>
+        <thead>
+          <tr>
+            <th scope="col">Rail</th><th scope="col">Current</th><th scope="col">Voltage</th>
+            <th scope="col">Power</th><th scope="col">What it measures</th>
+          </tr>
+        </thead>
+        <tbody>$rows</tbody>
+      </table>
+    </div>
+  </section>
+</main>
+<script id="power-history" type="application/json">$chart</script>
+<script>
+  const {start, end, gap, samples} = JSON.parse(document.getElementById("power-history").textContent);
+  const canvas = document.getElementById("power-chart");
+  const status = document.getElementById("chart-status");
+
+  function drawChart() {
+    const width = canvas.clientWidth;
+    const height = 260;
+    const ratio = window.devicePixelRatio || 1;
+    canvas.style.height = height + "px";
+    canvas.width = width * ratio;
+    canvas.height = height * ratio;
+    const context = canvas.getContext("2d");
+    context.scale(ratio, ratio);
+
+    const left = 58, right = width - 12, top = 14, bottom = height - 34;
+    let low = 0, high = 1;
+    for (const [, watts] of samples) {
+      low = Math.min(low, watts);
+      high = Math.max(high, watts);
+    }
+    const x = time => left + (time - start) / (end - start) * (right - left);
+    const y = watts => bottom - (watts - low) / (high - low) * (bottom - top);
+
+    context.font = "12px system-ui, sans-serif";
+    context.fillStyle = "#435c66";
+    context.strokeStyle = "#d5e0e0";
+    context.textAlign = "right";
+    context.textBaseline = "middle";
+    for (let tick = 0; tick <= 4; tick++) {
+      const watts = low + (high - low) * tick / 4;
+      const level = y(watts);
+      context.fillText(watts.toFixed(2) + " W", left - 6, level);
+      context.beginPath();
+      context.moveTo(left, level);
+      context.lineTo(right, level);
+      context.stroke();
+    }
+    context.fillText("Now", right, bottom + 19);
+    context.textAlign = "left";
+    context.fillText("24 hours ago", left, bottom + 19);
+
+    context.strokeStyle = context.fillStyle = "#087d77";
+    context.lineWidth = 1.4;
+    context.beginPath();
+    let previous = -Infinity;
+    for (const [time, watts] of samples) {
+      const pointX = x(time), pointY = y(watts);
+      if (time - previous > gap) {
+        context.moveTo(pointX, pointY);
+        context.fillRect(pointX - 1, pointY - 1, 2, 2);
+      } else {
+        context.lineTo(pointX, pointY);
+      }
+      previous = time;
+    }
+    context.stroke();
+  }
+
+  if (samples.length) {
+    canvas.hidden = false;
+    drawChart();
+    window.addEventListener("resize", drawChart);
+  } else if (!status.textContent) {
+    status.textContent = "Waiting for the first recorded sample.";
+  }
+</script>
+</body>
+</html>

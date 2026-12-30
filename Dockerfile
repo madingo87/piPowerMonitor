@@ -19,7 +19,7 @@ RUN useradd --uid 10001 --user-group --no-create-home --shell /usr/sbin/nologin 
     && install -d -o monitor -g monitor "$POWER_MONITOR_DATA_DIR"
 
 WORKDIR /app
-COPY pi5_voltage_serve.py pi5_voltage_monitor.py ./
+COPY pi5_power.py pi5_voltage_serve.py pi5_voltage_monitor.py dashboard.html ./
 
 USER monitor
 EXPOSE 9090
