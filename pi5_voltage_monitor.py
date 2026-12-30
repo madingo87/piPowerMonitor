@@ -5,13 +5,18 @@ from subprocess import getoutput
 import re
 import time as sleeper
 from datetime import datetime, time
+from os import getenv
+from pathlib import Path
 
 
 time
 def collect_data():
   total_watts = 0
-  date = datetime.now().strftime("%Y-%d-%mT%H:%M:%S")
-  file_name = '/home/martin/projects/power_monitor/data/pi5_watts_'+date+'.csv'
+  configured_dir = getenv("POWER_MONITOR_DATA_DIR")
+  data_dir = Path(configured_dir) if configured_dir else Path(__file__).resolve().parent / "data"
+  data_dir.mkdir(parents=True, exist_ok=True)
+  date = datetime.now().strftime("%Y-%m-%dT%H-%M-%S.%f")
+  file_name = data_dir / f"pi5_watts_{date}.csv"
   with open(file_name, 'w') as file:
     # res = run(["vcgencmd","pmic_read_adc","|", "grep","current", "|", "sed" , "" , ""], capture_output=True)
     lines = getoutput('vcgencmd pmic_read_adc | grep current | sed \'s/^[ \t]*//\' | awk \'{print $1}\'')

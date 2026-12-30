@@ -1,0 +1,25 @@
+x-monitor: &monitor
+  image: pi-power-monitor:local
+  build: .
+  init: true
+  devices:
+    - "${PI_DEVICE:-/dev/vcio}:${PI_DEVICE:-/dev/vcio}:r"
+  group_add:
+    - "${PI_DEVICE_GID:-44}"
+
+services:
+  pi-power-dashboard:
+    <<: *monitor
+    ports:
+      - "127.0.0.1:9090:9090"
+
+  pi-power-logger:
+    <<: *monitor
+    command: ["pi5_voltage_monitor.py"]
+    environment:
+      TZ: ${TZ:-Europe/Berlin}
+    volumes:
+      - pi-power-data:/data
+
+volumes:
+  pi-power-data:
